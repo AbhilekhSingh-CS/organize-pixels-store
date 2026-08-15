@@ -72,6 +72,8 @@ const Admin = () => {
     e.preventDefault();
     try {
       const payload = { ...form, price: Number(form.price) };
+      if (editingId && !payload.fileUrl) delete payload.fileUrl;
+
       if (editingId) {
         await api.put(`/products/${editingId}`, payload);
         alert('Product updated successfully!');
@@ -94,7 +96,7 @@ const Admin = () => {
       price: product.price,
       category: product.category,
       imageUrl: product.imageUrl,
-      fileUrl: product.fileUrl,
+      fileUrl: product.fileUrl || '',
     });
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
@@ -182,10 +184,14 @@ const Admin = () => {
           <input
             style={styles.input}
             type="text"
-            placeholder="File URL (Google Drive / Cloudinary link)"
+            placeholder={
+              editingId
+                ? 'File URL (leave blank to keep existing)'
+                : 'File URL (Google Drive / Cloudinary link)'
+            }
             value={form.fileUrl}
             onChange={(e) => setForm({ ...form, fileUrl: e.target.value })}
-            required
+            required={!editingId}
           />
 
           <button style={styles.btn} type="submit">
@@ -193,11 +199,7 @@ const Admin = () => {
           </button>
 
           {editingId && (
-            <button
-              type="button"
-              style={styles.cancelBtn}
-              onClick={resetForm}
-            >
+            <button type="button" style={styles.cancelBtn} onClick={resetForm}>
               Cancel Edit
             </button>
           )}

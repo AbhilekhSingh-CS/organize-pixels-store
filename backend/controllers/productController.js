@@ -6,7 +6,7 @@ exports.getAllProducts = async (req, res) => {
     const filter = { isActive: true };
     if (category) filter.category = category;
 
-    const products = await Product.find(filter).sort({ createdAt: -1 });
+    const products = await Product.find(filter).select('-fileUrl').sort({ createdAt: -1 });
     res.json(products);
   } catch (error) {
     res.status(500).json({ message: 'Server error', error: error.message });
@@ -15,7 +15,7 @@ exports.getAllProducts = async (req, res) => {
 
 exports.getProductById = async (req, res) => {
   try {
-    const product = await Product.findById(req.params.id);
+    const product = await Product.findById(req.params.id).select('-fileUrl');
     if (!product) {
       return res.status(404).json({ message: 'Product not found' });
     }
