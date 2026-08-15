@@ -3,33 +3,41 @@ import { useNavigate } from 'react-router-dom';
 import api from '../api';
 import { useAuth } from '../context/AuthContext';
 
+const emptyForm = {
+  title: '',
+  description: '',
+  price: '',
+  category: 'preset',
+  imageUrl: '',
+  fileUrl: '',
+};
+
 const Admin = () => {
   const { user } = useAuth();
   const navigate = useNavigate();
+  const [editingId, setEditingId] = useState(null);
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [imageFile, setImageFile] = useState(null);
   const [uploading, setUploading] = useState(false);
-  const [form, setForm] = useState({
-    title: '',
-    description: '',
-    price: '',
-    category: 'preset',
-    imageUrl: '',
-    fileUrl: '',
-  });
+  const [form, setForm] = useState(emptyForm);
 
   useEffect(() => {
-  if (user === undefined) return;
-  if (!user || user.role !== 'admin') {
-    navigate('/');
-    return;
-  }
-  fetchProducts();
-}, [user]);
+    if (user === undefined) return;
+    if (!user || user.role !== 'admin') {
+      navigate('/');
+      return;
+    }
+    fetchProducts();
+  }, [user]);
 
-if (user === null) return <p style={{ color: '#888', textAlign: 'center', marginTop: '4rem' }}>Checking access...</p>;
-if (!user || user.role !== 'admin') return null;
+  if (user === null)
+    return (
+      <p style={{ color: '#888', textAlign: 'center', marginTop: '4rem' }}>
+        Checking access...
+      </p>
+    );
+  if (!user || user.role !== 'admin') return null;
 
   const fetchProducts = async () => {
     try {
@@ -54,7 +62,7 @@ if (!user || user.role !== 'admin') return null;
       setForm({ ...form, imageUrl: res.data.imageUrl });
       alert('Image uploaded successfully!');
     } catch (error) {
-      alert('Image upload failed');
+      alert(error.response?.data?.message || 'Image upload failed');
     } finally {
       setUploading(false);
     }
@@ -63,44 +71,59 @@ if (!user || user.role !== 'admin') return null;
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      await api.post('/products', {
-        ...form,
-        price: Number(form.price),
-      });
-      alert('Product created successfully!');
-      setForm({
-        title: '',
-        description: '',
-        price: '',
-        category: 'preset',
-        imageUrl: '',
-        fileUrl: '',
-      });
-      setImageFile(null);
+      const payload = { ...form, price: Number(form.price) };
+      if (editingId) {
+        await api.put(`/products/${editingId}`, payload);
+        alert('Product updated successfully!');
+      } else {
+        await api.post('/products', payload);
+        alert('Product created successfully!');
+      }
+      resetForm();
       fetchProducts();
     } catch (error) {
-      alert('Failed to create product');
+      alert(error.response?.data?.error || 'Something went wrong');
     }
+  };
+
+  const handleEdit = (product) => {
+    setEditingId(product._id);
+    setForm({
+      title: product.title,
+      description: product.description,
+      price: product.price,
+      category: product.category,
+      imageUrl: product.imageUrl,
+      fileUrl: product.fileUrl,
+    });
+    window.scrollTo({ top: 0, behavior: 'smooth' });
   };
 
   const handleDelete = async (id) => {
     if (!window.confirm('Delete this product?')) return;
     try {
       await api.delete(`/products/${id}`);
+      if (editingId === id) resetForm();
       fetchProducts();
     } catch (error) {
-      alert('Failed to delete product');
+      alert(error.response?.data?.message || 'Failed to delete product');
     }
   };
 
-  if (!user || user.role !== 'admin') return null;
+  const resetForm = () => {
+    setForm(emptyForm);
+    setImageFile(null);
+    setEditingId(null);
+  };
 
   return (
     <div style={styles.container}>
       <h1 style={styles.heading}>Admin Panel</h1>
 
       <div style={styles.card}>
-        <h2 style={styles.subheading}>Add New Product</h2>
+        <h2 style={styles.subheading}>
+          {editingId ? 'Edit Product' : 'Add New Product'}
+        </h2>
         <form onSubmit={handleSubmit}>
           <input
             style={styles.input}
@@ -166,8 +189,18 @@ if (!user || user.role !== 'admin') return null;
           />
 
           <button style={styles.btn} type="submit">
-            Create Product
+            {editingId ? 'Update Product' : 'Create Product'}
           </button>
+
+          {editingId && (
+            <button
+              type="button"
+              style={styles.cancelBtn}
+              onClick={resetForm}
+            >
+              Cancel Edit
+            </button>
+          )}
         </form>
       </div>
 
@@ -183,8 +216,13 @@ if (!user || user.role !== 'admin') return null;
               <img src={p.imageUrl} alt={p.title} style={styles.thumb} />
               <div style={styles.productInfo}>
                 <p style={styles.productTitle}>{p.title}</p>
-                <p style={styles.muted}>₹{p.price} · {p.category}</p>
+                <p style={styles.muted}>
+                  &#8377;{p.price} &middot; {p.category}
+                </p>
               </div>
+              <button style={styles.editBtn} onClick={() => handleEdit(p)}>
+                Edit
+              </button>
               <button
                 style={styles.deleteBtn}
                 onClick={() => handleDelete(p._id)}
@@ -267,6 +305,18 @@ const styles = {
     fontWeight: '700',
     cursor: 'pointer',
   },
+  cancelBtn: {
+    width: '100%',
+    padding: '0.85rem',
+    backgroundColor: '#333',
+    color: '#fff',
+    border: 'none',
+    borderRadius: '8px',
+    fontSize: '1rem',
+    fontWeight: '700',
+    cursor: 'pointer',
+    marginTop: '0.75rem',
+  },
   productRow: {
     display: 'flex',
     alignItems: 'center',
@@ -291,6 +341,16 @@ const styles = {
     color: '#888',
     fontSize: '0.85rem',
     marginTop: '2px',
+  },
+  editBtn: {
+    padding: '0.4rem 0.9rem',
+    backgroundColor: 'transparent',
+    color: '#4a9eff',
+    border: '1px solid #4a9eff',
+    borderRadius: '6px',
+    cursor: 'pointer',
+    fontSize: '0.85rem',
+    marginRight: '0.5rem',
   },
   deleteBtn: {
     padding: '0.4rem 0.9rem',
